@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 
-enum AppLanguage { system, en, ru }
+enum AppLanguage { system, en, ru, ja }
 
 class SettingsProvider with ChangeNotifier {
   String _receiverName = 'Matcast';
