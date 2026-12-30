@@ -201,6 +201,7 @@ class _SettingsViewState extends State<SettingsView> {
                           ButtonSegment(value: AppLanguage.system, label: Text(strings.langSystem)),
                           ButtonSegment(value: AppLanguage.en, label: Text(strings.langEn)),
                           ButtonSegment(value: AppLanguage.ru, label: Text(strings.langRu)),
+                          ButtonSegment(value: AppLanguage.ja, label: Text(strings.langJa)),
                         ],
                         selected: {settings.appLanguage},
                         onSelectionChanged: (set) => settings.setAppLanguage(set.first),
