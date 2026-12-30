@@ -47,10 +47,20 @@ class _DisplayViewState extends State<DisplayView> {
       }
     }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovering = true),
-      onExit: (_) => setState(() => _isHovering = false),
-      child: Stack(
+    return LayoutBuilder(
+      builder: (context, constraints) => MouseRegion(
+        // Keep the controls hidden while the pointer is over the video.
+        // Reveal them only when the pointer reaches the bottom edge.
+        onHover: (event) {
+          final shouldShow = event.localPosition.dy >= constraints.maxHeight - 100;
+          if (_isHovering != shouldShow) {
+            setState(() => _isHovering = shouldShow);
+          }
+        },
+        onExit: (_) {
+          if (_isHovering) setState(() => _isHovering = false);
+        },
+        child: Stack(
         fit: StackFit.expand,
         children: [
           // 1. Video Texture Canvas (Native Hardware Texture or Video fallback)
@@ -188,6 +198,7 @@ class _DisplayViewState extends State<DisplayView> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
