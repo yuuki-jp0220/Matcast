@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -15,22 +17,22 @@ import 'ui/views/settings_view.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  await windowManager.ensureInitialized();
-
-  const windowOptions = WindowOptions(
-    size: Size(1280, 800),
-    minimumSize: Size(960, 640),
-    center: true,
-    backgroundColor: Colors.transparent,
-    skipTaskbar: false,
-    title: 'Matcast',
-  );
-
-  windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.setTitle('Matcast');
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  if (Platform.isWindows) {
+    await windowManager.ensureInitialized();
+    const windowOptions = WindowOptions(
+      size: Size(1280, 800),
+      minimumSize: Size(960, 640),
+      center: true,
+      backgroundColor: Colors.transparent,
+      skipTaskbar: false,
+      title: 'Matcast',
+    );
+    windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.setTitle('Matcast');
+      await windowManager.show();
+      await windowManager.focus();
+    });
+  }
 
   runApp(
     MultiProvider(
@@ -110,11 +112,13 @@ class _MainShellState extends State<MainShell> {
 
     if (isStreaming && !_wasStreaming) {
       _wasStreaming = true;
-      try {
-        windowManager.show();
-        windowManager.restore();
-        windowManager.focus();
-      } catch (_) {}
+      if (Platform.isWindows) {
+        try {
+          windowManager.show();
+          windowManager.restore();
+          windowManager.focus();
+        } catch (_) {}
+      }
       if (_selectedIndex != 0) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) setState(() => _selectedIndex = 0);
