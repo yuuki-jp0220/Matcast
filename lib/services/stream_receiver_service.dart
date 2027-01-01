@@ -5,10 +5,39 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/stream_stats.dart';
 
 class StreamReceiverService {
-  late final Player player;
-  late final VideoController controller;
+  Player? _player;
+  VideoController? _controller;
   bool _isInitialized = false;
   bool _observingFps = false;
+
+  Player get player {
+    _ensurePlayerInitialized();
+    return _player!;
+  }
+
+  VideoController get controller {
+    _ensurePlayerInitialized();
+    return _controller ??= VideoController(
+      _player!,
+      configuration: const VideoControllerConfiguration(
+        enableHardwareAcceleration: true,
+      ),
+    );
+  }
+
+  void _ensurePlayerInitialized() {
+    if (_player != null) return;
+    MediaKit.ensureInitialized();
+    final created = Player(
+      configuration: const PlayerConfiguration(
+        bufferSize: 16 * 1024 * 1024,
+        logLevel: MPVLogLevel.warn,
+      ),
+    );
+    _player = created;
+    _initListeners(created);
+    _isInitialized = true;
+  }
 
   bool get isInitialized => _isInitialized;
 
@@ -22,29 +51,19 @@ class StreamReceiverService {
     required this.onStatsUpdated,
     required this.onPlaybackStateChanged,
   }) {
-    MediaKit.ensureInitialized();
-    player = Player(
-      configuration: const PlayerConfiguration(
-        bufferSize: 16 * 1024 * 1024, // 16MB low latency
-        logLevel: MPVLogLevel.warn,
-      ),
-    );
-    controller = VideoController(
-      player,
-      configuration: const VideoControllerConfiguration(
-        enableHardwareAcceleration: true,
-      ),
-    );
-
-    _initListeners();
+    // Keep the Windows startup behavior, but defer native media-engine startup
+    // on Android until playback is actually requested.
+    if (Platform.isWindows) {
+      _ensurePlayerInitialized();
+    }
   }
 
-  void _initListeners() {
-    player.stream.playing.listen((isPlaying) {
+  void _initListeners(Player activePlayer) {
+    activePlayer.stream.playing.listen((isPlaying) {
       onPlaybackStateChanged(isPlaying);
     });
 
-    player.stream.videoParams.listen((params) {
+    activePlayer.stream.videoParams.listen((params) {
       final width = params.w ?? 0;
       final height = params.h ?? 0;
       if (width > 0 && height > 0) {
@@ -58,9 +77,9 @@ class StreamReceiverService {
 
     // Monitor real playback state
     _monitorTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (player.state.playing) {
-        final w = player.state.width ?? 0;
-        final h = player.state.height ?? 0;
+      if (activePlayer.state.playing) {
+        final w = activePlayer.state.width ?? 0;
+        final h = activePlayer.state.height ?? 0;
         if (w > 0 && h > 0) {
           _currentStats = _currentStats.copyWith(
             resolution: '${w}x$h',
@@ -71,7 +90,6 @@ class StreamReceiverService {
       }
     });
 
-    _isInitialized = true;
   }
 
   Future<void> openStream(String url) async {
@@ -118,7 +136,7 @@ class StreamReceiverService {
       );
       onStatsUpdated(_currentStats);
 
-      final platform = player.platform;
+      final platform = activePlayer.platform;
       if (platform is NativePlayer) {
         await _setMpvProperty(platform, 'cache', 'no');
         await _setMpvProperty(platform, 'demuxer-lavf-format', 'mpegts');
@@ -170,6 +188,8 @@ class StreamReceiverService {
   }
 
   Future<void> stop() async {
+    final activePlayer = _player;
+    if (activePlayer == null) return;
     if (_observingFps) {
       _observingFps = false;
       final platform = player.platform;
@@ -180,33 +200,34 @@ class StreamReceiverService {
       }
     }
     try {
-      await player.stop();
+      await activePlayer.stop();
     } catch (_) {}
     _currentStats = StreamStats.empty();
     onStatsUpdated(_currentStats);
   }
 
   Future<void> setVolume(double volume) async {
-    await player.setVolume(volume * 100);
+    final activePlayer = _player;
+    if (activePlayer != null) await activePlayer.setVolume(volume * 100);
   }
 
   Future<void> setMuted(bool muted) async {
-    if (muted) {
-      await player.setVolume(0);
-    } else {
-      await player.setVolume(100);
-    }
+    final activePlayer = _player;
+    if (activePlayer == null) return;
+    await activePlayer.setVolume(muted ? 0 : 100);
   }
 
   void dispose() {
     _monitorTimer?.cancel();
+    final activePlayer = _player;
+    if (activePlayer == null) return;
     if (_observingFps) {
       _observingFps = false;
-      final platform = player.platform;
+      final platform = activePlayer.platform;
       if (platform is NativePlayer) {
         platform.unobserveProperty('estimated-vf-fps').catchError((_) {});
       }
     }
-    player.dispose();
+    activePlayer.dispose();
   }
 }
