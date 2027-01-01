@@ -70,7 +70,9 @@ class ReceiverProvider with ChangeNotifier {
     _deviceId = NetworkService.generateDeviceId(settings.receiverName);
     notifyListeners();
 
-    if (settings.autoStart) {
+    // The existing native receiver engines are Windows-only. Android receiver
+    // support is introduced separately; never start desktop services there.
+    if (Platform.isWindows && settings.autoStart) {
       await startReceiver();
     }
   }
@@ -135,11 +137,13 @@ class ReceiverProvider with ChangeNotifier {
         return;
       }
 
-      try {
-        windowManager.show();
-        windowManager.restore();
-        windowManager.focus();
-      } catch (_) {}
+      if (Platform.isWindows) {
+        try {
+          windowManager.show();
+          windowManager.restore();
+          windowManager.focus();
+        } catch (_) {}
+      }
 
       CastProtocol detectedProtocol = CastProtocol.googleCast;
       if (protocolType != null && protocolType.toLowerCase().contains('airplay')) {
@@ -429,6 +433,8 @@ class ReceiverProvider with ChangeNotifier {
   }
 
   Future<void> startReceiver() async {
+    // Android receiver is not wired to a native engine yet.
+    if (!Platform.isWindows) return;
     if (_state.status == ReceiverStatus.ready || _state.status == ReceiverStatus.streaming) {
       return;
     }
@@ -837,9 +843,11 @@ class ReceiverProvider with ChangeNotifier {
 
   Future<void> setFullScreen(bool fullscreen) async {
     _state = _state.copyWith(isFullScreen: fullscreen);
-    try {
-      await windowManager.setFullScreen(fullscreen);
-    } catch (_) {}
+    if (Platform.isWindows) {
+      try {
+        await windowManager.setFullScreen(fullscreen);
+      } catch (_) {}
+    }
     notifyListeners();
   }
 
