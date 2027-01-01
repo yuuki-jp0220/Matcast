@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -136,6 +137,7 @@ class StreamReceiverService {
       );
       onStatsUpdated(_currentStats);
 
+      final activePlayer = player;
       final platform = activePlayer.platform;
       if (platform is NativePlayer) {
         await _setMpvProperty(platform, 'cache', 'no');
@@ -192,7 +194,7 @@ class StreamReceiverService {
     if (activePlayer == null) return;
     if (_observingFps) {
       _observingFps = false;
-      final platform = player.platform;
+      final platform = activePlayer.platform;
       if (platform is NativePlayer) {
         try {
           await platform.unobserveProperty('estimated-vf-fps');
